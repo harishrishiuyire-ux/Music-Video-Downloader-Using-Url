@@ -1,6 +1,8 @@
 # Music-Video-Downloader-Using-Url
 
-**GrabWave** – a responsive web app for saving **Instagram videos**, **Instagram audio (MP3)** and **YouTube videos** from a link.
+**GrabWave** – a responsive web app for saving **Instagram videos (MP4)** and **Instagram audio (MP3)** from a link.
+
+Created by **Harish** ([@harishrishiuyire-ux](https://github.com/harishrishiuyire-ux)).
 Built with **HTML, CSS (Bootstrap 5) and vanilla JavaScript**, with one serverless API route, ready to host on **Vercel**.
 
 ---
@@ -9,8 +11,8 @@ Built with **HTML, CSS (Bootstrap 5) and vanilla JavaScript**, with one serverle
 
 - 🎬 **Instagram Video** – save reels and posts as MP4
 - 🎵 **Instagram Audio** – save the sound of a reel as MP3 (320 / 192 / 128 kbps)
-- ▶️ **YouTube Video** – videos and Shorts in 1080p / 720p / 480p / 360p, or audio only
-- 🔍 Link checking for each platform, and the tab switches by itself when you paste a link from the other site
+- 🖼️ **Carousels** – posts with several photos or videos list every file
+- 🔍 Link checking, with a clear message if a non-Instagram link is pasted
 - 📋 One-click **Paste** button
 - 🕘 **Recent history** of your last 5 links (saved in the browser with localStorage)
 - 🌌 Dark design with moving gradient blobs, frosted-glass cards, gradient buttons and a toast message
@@ -45,6 +47,8 @@ Built with **HTML, CSS (Bootstrap 5) and vanilla JavaScript**, with one serverle
 ├── index.html        # Page markup + internal <style> + inline styles
 ├── css/
 │   └── style.css     # External stylesheet
+├── images/
+│   └── harish.jpg    # Creator photo
 ├── js/
 │   └── script.js     # Tabs, checking, paste, history, API call, results
 ├── api/
@@ -90,7 +94,7 @@ vercel --prod   # production deployment
 
 ## 🔌 Connect a downloader backend
 
-Web pages can't fetch media straight from Instagram or YouTube, so the front end calls
+Web pages can't fetch media straight from Instagram, so the front end calls
 `/api/download`, which passes the request on to your own
 [cobalt](https://github.com/imputnet/cobalt) instance (for example, one deployed with Railway's cobalt template).
 Use the address of cobalt's **api** service, not its web service.
@@ -121,23 +125,17 @@ Browser  ←  { title, thumbnail, links: [{ label, url }] }
 npm test
 ```
 
-Runs `tests/api.test.mjs` (Node's built-in test runner, no extra packages). cobalt and YouTube are mocked, so the tests cover:
-URL validation for every supported link format, MP4/MP3 requests, title/thumbnail preview, every cobalt error code,
-network failures, timeouts and Instagram. They can't prove that YouTube or Instagram will serve a given video to your server.
+Runs `tests/api.test.mjs` with Node's built-in test runner (no extra packages). cobalt is mocked, so the tests cover
+link checking, MP4/MP3 requests, carousels, every cobalt error code, network failures and timeouts.
 
-### Supported YouTube links
-`youtube.com/watch?v=ID` · `youtu.be/ID` · `youtube.com/shorts/ID` · `youtube.com/embed/ID` · `youtube.com/live/ID`
-(also `m.` and `music.` hosts; tracking parameters such as `?si=` are removed).
-
-### Hosting limitation (YouTube)
-YouTube often asks servers in cloud data centres (Railway, Vercel, AWS…) to sign in to prove they aren't bots.
-cobalt reports this as `error.api.youtube.login`, and the site shows **"YouTube blocked the download server"**.
-The app makes one attempt and reports it. It does not try to get around YouTube's sign-in or bot checks.
+### Why no YouTube?
+YouTube asks servers in cloud data centres (Railway, Render, Vercel, AWS…) to sign in to prove they aren't bots,
+so downloads from a hosted server are blocked. The site supports Instagram only and tells visitors when they paste a YouTube link.
 
 ---
 
 ## ⚠️ Disclaimer
 
 This project is for learning purposes. Only download content you **own** or have **permission** to use.
-YouTube's and Instagram's terms of service limit downloading outside their own features.
-This project is not affiliated with Instagram, Meta, YouTube or Google.
+Instagram's terms of service limit downloading outside its own features.
+This project is not affiliated with Instagram or Meta.

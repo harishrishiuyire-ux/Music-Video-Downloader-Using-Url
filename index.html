@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GrabWave – Video &amp; Audio Downloader</title>
-  <meta name="description" content="Save Instagram reels as video or audio, and YouTube videos, in a few clicks." />
+  <meta name="description" content="Save Instagram reels and posts as MP4 video or MP3 audio in a few clicks. Created by Harish." />
   <meta name="theme-color" content="#07060d" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="apple-touch-icon" href="/favicon.svg" />
@@ -76,6 +76,7 @@
           <li class="nav-item"><a class="nav-link" href="#features">Features</a></li>
           <li class="nav-item"><a class="nav-link" href="#how">How it works</a></li>
           <li class="nav-item"><a class="nav-link" href="#faq">FAQ</a></li>
+          <li class="nav-item"><a class="nav-link" href="#creator">Creator</a></li>
         </ul>
       </div>
     </div>
@@ -87,11 +88,11 @@
       <i class="bi bi-lightning-charge-fill"></i> Fast · Free · No sign-up
     </span>
     <h1 class="hero-title mb-3">
-      Save any reel or video<br /><span class="gradient-text">in one click.</span>
+      Save any Instagram reel<br /><span class="gradient-text">in one click.</span>
     </h1>
     <!-- INLINE CSS example -->
     <p class="lead text-white-50 mx-auto mb-5" style="max-width: 620px; font-weight: 300;">
-      Paste an Instagram or YouTube link, choose video or audio, and download in the quality you want.
+      Paste an Instagram reel or post link, choose video or audio, and download in the quality you want.
     </p>
 
     <!-- downloader card -->
@@ -104,13 +105,7 @@
         <button class="tab-btn" data-mode="ig-audio" data-accent="ig">
           <i class="bi bi-music-note-beamed"></i><span>Instagram Audio</span>
         </button>
-        <button class="tab-btn" data-mode="yt-video" data-accent="yt">
-          <i class="bi bi-play-btn-fill"></i><span>YouTube Video</span>
-        </button>
       </div>
-
-      <div id="modeNotice" class="small text-start mb-3 px-3 py-2 rounded-3 d-none"
-           style="background: rgba(249,115,22,.12); border: 1px solid rgba(249,115,22,.35); color: #fdba74;"></div>
 
       <form id="dlForm" novalidate>
         <div class="input-wrap">
@@ -163,9 +158,9 @@
 
     <!-- stats strip -->
     <div class="stats-strip mx-auto mt-4" style="max-width: 820px;">
-      <div><strong>3</strong><span>download modes</span></div>
+      <div><strong>2</strong><span>download modes</span></div>
       <div><strong>MP4 · MP3</strong><span>formats</span></div>
-      <div><strong>1080p</strong><span>max quality</span></div>
+      <div><strong>HD</strong><span>best available</span></div>
       <div><strong>0</strong><span>sign-ups needed</span></div>
     </div>
 
@@ -186,7 +181,7 @@
       <div class="col-md-6 col-lg-3 reveal">
         <div class="feature-card h-100">
           <div class="feature-icon" style="background: linear-gradient(135deg,#7c3aed,#ec4899);"><i class="bi bi-film"></i></div>
-          <h5>HD Video</h5><p>Up to 1080p MP4 where the source allows it.</p>
+          <h5>HD Video</h5><p>Reels and posts as MP4 in the best quality available.</p>
         </div>
       </div>
       <div class="col-md-6 col-lg-3 reveal">
@@ -197,8 +192,8 @@
       </div>
       <div class="col-md-6 col-lg-3 reveal">
         <div class="feature-card h-100">
-          <div class="feature-icon" style="background: linear-gradient(135deg,#ef4444,#f97316);"><i class="bi bi-youtube"></i></div>
-          <h5>YouTube</h5><p>Videos and Shorts in the resolution you pick.</p>
+          <div class="feature-icon" style="background: linear-gradient(135deg,#f97316,#ef4444);"><i class="bi bi-images"></i></div>
+          <h5>Carousels</h5><p>Posts with several photos or videos list every file to pick from.</p>
         </div>
       </div>
       <div class="col-md-6 col-lg-3 reveal">
@@ -214,7 +209,7 @@
   <section id="how" class="container py-5">
     <h2 class="section-title text-center mb-5 reveal">Three steps. <span class="gradient-text">Done.</span></h2>
     <div class="row g-4 text-center">
-      <div class="col-md-4 reveal"><div class="step"><span class="step-num">1</span><h5>Copy the link</h5><p>From the share menu of the reel or video.</p></div></div>
+      <div class="col-md-4 reveal"><div class="step"><span class="step-num">1</span><h5>Copy the link</h5><p>From the share menu of the reel or post.</p></div></div>
       <div class="col-md-4 reveal"><div class="step"><span class="step-num">2</span><h5>Paste &amp; choose</h5><p>Pick video or audio and the quality.</p></div></div>
       <div class="col-md-4 reveal"><div class="step"><span class="step-num">3</span><h5>Download</h5><p>The file saves straight to your device.</p></div></div>
     </div>
@@ -239,10 +234,35 @@
     </div>
   </section>
 
+  <!-- ================= CREATOR ================= -->
+  <section id="creator" class="container py-5" style="max-width: 820px;">
+    <h2 class="section-title text-center mb-5 reveal">Meet the <span class="gradient-text">creator</span></h2>
+    <div class="creator-card reveal">
+      <div class="creator-photo">
+        <img src="images/harish.jpg" alt="Harish, creator of GrabWave" width="320" height="400" loading="lazy" />
+      </div>
+      <div class="creator-info">
+        <span class="badge rounded-pill pill-badge mb-3"><i class="bi bi-code-slash"></i> Developer</span>
+        <h3 class="fw-bold mb-2">Harish</h3>
+        <p class="text-white-50 mb-4">
+          I designed and built GrabWave with HTML, CSS, Bootstrap and JavaScript, with a serverless API on Vercel.
+        </p>
+        <div class="d-flex flex-wrap gap-2 mb-4">
+          <span class="tech-chip">HTML5</span><span class="tech-chip">CSS3</span>
+          <span class="tech-chip">Bootstrap 5</span><span class="tech-chip">JavaScript</span>
+          <span class="tech-chip">Node.js</span><span class="tech-chip">Vercel</span>
+        </div>
+        <a class="btn btn-ghost px-3 py-2" href="https://github.com/harishrishiuyire-ux" target="_blank" rel="noopener">
+          <i class="bi bi-github me-2"></i>GitHub
+        </a>
+      </div>
+    </div>
+  </section>
+
   <!-- ================= FOOTER ================= -->
   <footer class="text-center py-4 mt-5 footer">
-    <p class="mb-1">© <span id="year"></span> GrabWave. Built with HTML, CSS &amp; JS.</p>
-    <p class="small text-white-50 mb-0">Not affiliated with Instagram, Meta, YouTube or Google. Respect creators' rights.</p>
+    <p class="mb-1">© <span id="year"></span> GrabWave · Created by <a href="#creator" class="gradient-text fw-bold text-decoration-none">Harish</a></p>
+    <p class="small text-white-50 mb-0">Not affiliated with Instagram or Meta. Respect creators' rights.</p>
   </footer>
 
   <!-- toast -->

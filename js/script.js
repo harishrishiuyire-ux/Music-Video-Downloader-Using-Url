@@ -6,21 +6,9 @@
 
   // ---------- config per tab ----------
   const IG_PATTERN = /^https?:\/\/(www\.)?instagram\.com\/(reel|reels|p|tv)\/[\w-]+/i;
-  // Same rules as youtubeId() in api/download.js
-  const YT_HOSTS = ["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "www.youtu.be"];
-  function youtubeId(raw) {
-    let u;
-    try { u = new URL(String(raw).trim()); } catch { return null; }
-    const host = u.hostname.toLowerCase();
-    if (!/^https?:$/.test(u.protocol) || !YT_HOSTS.includes(host)) return null;
-    const parts = u.pathname.split("/").filter(Boolean);
-    let id = null;
-    if (host.endsWith("youtu.be")) id = parts[0];
-    else if (parts[0] === "watch") id = u.searchParams.get("v");
-    else if (["shorts", "embed", "live", "v"].includes(parts[0])) id = parts[1];
-    return id && /^[\w-]{11}$/.test(id) ? id : null;
-  }
-  const YT_PATTERN = { test: (url) => youtubeId(url) !== null };
+  // YouTube isn't supported; detect its links only to show a clear message.
+  const YT_LINK = /^https?:\/\/((www|m|music)\.)?(youtube\.com|youtu\.be)\//i;
+  const YT_MSG = "YouTube links aren't supported. Paste an Instagram reel or post link.";
 
   const MODES = {
     "ig-video": {
@@ -36,14 +24,6 @@
       error: "Please paste a valid Instagram reel or post link.",
       qualities: [["320", "MP3 · 320 kbps"], ["256", "MP3 · 256 kbps"], ["128", "MP3 · 128 kbps"]],
       type: "audio",
-    },
-    "yt-video": {
-      placeholder: "https://www.youtube.com/watch?v=...  or  https://youtu.be/...",
-      pattern: YT_PATTERN,
-      error: "Please paste a valid YouTube link: youtube.com/watch?v=…, youtu.be/…, youtube.com/shorts/… or youtube.com/embed/…",
-      notice: "Heads up: YouTube often blocks server downloads, so some videos may not work.",
-      qualities: [["1080", "1080p (MP4)"], ["720", "720p (MP4)"], ["480", "480p (MP4)"], ["360", "360p (MP4)"], ["audio", "Audio only (MP3)"]],
-      type: "video",
     },
   };
 
@@ -63,7 +43,6 @@
 
   const REQUEST_TIMEOUT_MS = 40000;
   const ERROR_TITLES = {
-    host_blocked: "YouTube blocked the download server",
     invalid_url: "Link not supported",
     private: "Private content",
     unavailable: "Not available",
@@ -108,14 +87,10 @@
       t.classList.toggle("active", on);
       t.setAttribute("aria-selected", on);
     });
-    document.body.classList.toggle("yt-mode", mode.startsWith("yt"));
     input.placeholder = cfg.placeholder;
     quality.innerHTML = cfg.qualities.map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
     clearError();
     result.classList.add("d-none");
-    const n = $("#modeNotice");
-    n.innerHTML = cfg.notice ? `<i class="bi bi-exclamation-circle me-1"></i>${cfg.notice}` : "";
-    n.classList.toggle("d-none", !cfg.notice);
   }
 
   function showError(msg) {
@@ -137,8 +112,6 @@
   }
 
   function autoDetect(url) {
-    if (YT_PATTERN.test(url) && !mode.startsWith("yt")) setMode("yt-video");
-    else if (IG_PATTERN.test(url) && mode.startsWith("yt")) setMode("ig-video");
     $("#clearBtn").classList.toggle("d-none", !input.value);
   }
 
@@ -241,7 +214,7 @@
   function renderHistory() {
     const h = loadHistory();
     $("#historyWrap").classList.toggle("d-none", h.length === 0);
-    const icon = { "ig-video": "bi-camera-reels", "ig-audio": "bi-music-note-beamed", "yt-video": "bi-play-btn" };
+    const icon = { "ig-video": "bi-camera-reels", "ig-audio": "bi-music-note-beamed" };
     $("#historyList").innerHTML = h.map((x, i) =>
       `<li data-i="${i}" title="Use this link again">
          <span class="h-icon h-${x.mode.slice(0, 2)}"><i class="bi ${icon[x.mode]}"></i></span>
@@ -353,7 +326,7 @@
     const li = e.target.closest("li");
     if (!li) return;
     const item = loadHistory()[+li.dataset.i];
-    setMode(item.mode);
+    setMode(MODES[item.mode] ? item.mode : "ig-video");
     input.value = item.url;
     autoDetect(item.url);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -366,9 +339,10 @@
     const url = input.value.trim();
     const cfg = MODES[mode];
     if (!url) return showError("Paste a link first.");
+    if (YT_LINK.test(url)) return showError(YT_MSG);
     if (!cfg.pattern.test(url)) return showError(cfg.error);
 
-    const isAudio = cfg.type === "audio" || quality.value === "audio";
+    const isAudio = cfg.type === "audio";
     const ext = isAudio ? "mp3" : "mp4";
 
     setLoading(true);
@@ -377,7 +351,7 @@
     try {
       const params = new URLSearchParams({
         url,
-        platform: mode.startsWith("yt") ? "youtube" : "instagram",
+        platform: "instagram",
         type: isAudio ? "audio" : "video",
         quality: quality.value,
       });

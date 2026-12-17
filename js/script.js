@@ -24,6 +24,7 @@
       placeholder: "https://www.youtube.com/watch?v=...  or  https://youtu.be/...",
       pattern: /^https?:\/\/((www|m)\.)?(youtube\.com\/(watch\?v=|shorts\/|embed\/)|youtu\.be\/)[\w-]{6,}/i,
       error: "Please paste a valid YouTube video or Shorts link.",
+      notice: "Heads up: YouTube often blocks server downloads, so some videos may not work.",
       qualities: [["1080", "1080p (MP4)"], ["720", "720p (MP4)"], ["480", "480p (MP4)"], ["360", "360p (MP4)"], ["audio", "Audio only (MP3)"]],
       type: "video",
     },
@@ -59,6 +60,9 @@
     quality.innerHTML = cfg.qualities.map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
     clearError();
     result.classList.add("d-none");
+    const n = document.getElementById("modeNotice");
+    n.textContent = cfg.notice || "";
+    n.classList.toggle("d-none", !cfg.notice);
   }
 
   function showError(msg) {
@@ -185,6 +189,7 @@
       notify("Links ready!");
     } catch (ex) {
       if (ex.status === 501) renderNotice("Backend not configured yet", ex.message);
+      else if (/YouTube is blocking/.test(ex.message)) renderNotice("YouTube download not available", ex.message);
       else renderNotice("Couldn't fetch that link", ex.message || "Check the link and try again.");
     } finally {
       setLoading(false);

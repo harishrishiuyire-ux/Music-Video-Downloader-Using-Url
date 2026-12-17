@@ -100,6 +100,8 @@ function sendCobalt(res, d, isAudio) {
 }
 
 function friendlyError(code = "") {
+  if (code.includes("youtube.login") || code.includes("youtube.token") || code.includes("youtube.decipher"))
+    return "YouTube is blocking downloads from this server right now. Please try an Instagram link instead.";
   if (code.includes("auth")) return "The downloader rejected the API key. Check DOWNLOADER_API_KEY in Vercel.";
   if (code.includes("rate_exceeded")) return "Too many requests. Wait a minute and try again.";
   if (code.includes("content.too_long")) return "This video is too long for the downloader.";

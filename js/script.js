@@ -4,6 +4,18 @@
 (() => {
   "use strict";
 
+  // ---------- opening banner ----------
+  const splash = document.getElementById("splash");
+  const closeSplash = () => {
+    if (!splash || splash.classList.contains("hide")) return;
+    splash.classList.add("hide");
+    document.body.classList.remove("splash-on");
+    setTimeout(() => splash.remove(), 700);
+  };
+  const splashTimer = setTimeout(closeSplash, 2600);
+  document.getElementById("splashSkip")?.addEventListener("click", () => { clearTimeout(splashTimer); closeSplash(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" || e.key === "Enter") closeSplash(); }, { once: true });
+
   // ---------- config per tab ----------
   const IG_PATTERN = /^https?:\/\/(www\.)?instagram\.com\/(reel|reels|p|tv)\/[\w-]+/i;
   // YouTube isn't supported; detect its links only to show a clear message.

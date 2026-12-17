@@ -2,7 +2,9 @@
 
 **GrabWave** – a responsive web app for saving **Instagram videos (MP4)** and **Instagram audio (MP3)** from a link.
 
-Created by **Harish** ([@harishrishiuyire-ux](https://github.com/harishrishiuyire-ux)).
+🔗 **Live site:** https://music-video-downloader-using-url.vercel.app
+👤 **Created by Harish** ([@harishrishiuyire-ux](https://github.com/harishrishiuyire-ux))
+
 Built with **HTML, CSS (Bootstrap 5) and vanilla JavaScript**, with one serverless API route, ready to host on **Vercel**.
 
 ---
@@ -10,12 +12,15 @@ Built with **HTML, CSS (Bootstrap 5) and vanilla JavaScript**, with one serverle
 ## ✨ Features
 
 - 🎬 **Instagram Video** – save reels and posts as MP4
-- 🎵 **Instagram Audio** – save the sound of a reel as MP3 (320 / 192 / 128 kbps)
+- 🎵 **Instagram Audio** – save the sound of a reel as MP3 (320 / 256 / 128 kbps)
 - 🖼️ **Carousels** – posts with several photos or videos list every file
+- ⬇️ **Direct download** – files save straight to your Downloads folder, with a progress bar and file size
 - 🔍 Link checking, with a clear message if a non-Instagram link is pasted
-- 📋 One-click **Paste** button
-- 🕘 **Recent history** of your last 5 links (saved in the browser with localStorage)
-- 🌌 Dark design with moving gradient blobs, frosted-glass cards, gradient buttons and a toast message
+- 📋 One-click **Paste** button (starts the download automatically), drag & drop a link, press `/` to focus
+- 🕘 **Recent history** of your last 6 links (saved in the browser with localStorage)
+- 👋 **Opening banner** with the creator's photo and *“Created by Harish”*, which fades into the site (or click **Enter site**)
+- 🧑‍💻 **Meet the creator** section with photo, tech stack and GitHub link
+- 🌌 Dark design with moving gradient blobs, frosted-glass cards, cursor spotlight, scroll animations and toasts
 - 📱 Works on phones, tablets and desktops
 
 ---
@@ -27,7 +32,7 @@ Built with **HTML, CSS (Bootstrap 5) and vanilla JavaScript**, with one serverle
 | Markup | HTML5 |
 | Styling | **Bootstrap 5.3** (CSS framework), Bootstrap Icons, Google Font *Outfit*, custom CSS |
 | Logic | Vanilla JavaScript (ES6+) |
-| Backend | Vercel Serverless Function (Node.js 18+) |
+| Backend | Vercel Serverless Function (Node.js 22) + self-hosted [cobalt](https://github.com/imputnet/cobalt) |
 | Hosting | Vercel |
 
 ### CSS types used
@@ -45,15 +50,19 @@ Built with **HTML, CSS (Bootstrap 5) and vanilla JavaScript**, with one serverle
 ```
 .
 ├── index.html        # Page markup + internal <style> + inline styles
+├── favicon.svg       # Tab icon
 ├── css/
 │   └── style.css     # External stylesheet
 ├── images/
-│   └── harish.jpg    # Creator photo
+│   └── harish.jpg    # Creator photo (opening banner, hero badge, creator section)
 ├── js/
-│   └── script.js     # Tabs, checking, paste, history, API call, results
+│   └── script.js     # Banner, tabs, link checking, download + progress, history
 ├── api/
-│   └── download.js   # Vercel serverless function → downloader service
-├── vercel.json       # Vercel config (clean URLs, security headers)
+│   └── download.js   # Vercel serverless function → cobalt
+├── tests/
+│   └── api.test.mjs  # Backend tests (npm test)
+├── vercel.json       # Vercel config (headers, function time limit)
+├── .vercelignore     # Keeps tests/README off the live site
 ├── package.json
 └── README.md
 ```
@@ -114,7 +123,7 @@ Then **redeploy**. Until it's set, the page shows a *"Backend not configured yet
 Browser  →  GET /api/download?url=<link>&type=video|audio&quality=<value>
 Vercel   →  POST <DOWNLOADER_API_URL>/   { url, downloadMode, videoQuality | audioFormat + audioBitrate }
 cobalt   →  { status: "tunnel" | "redirect" | "picker" | "error", ... }
-Browser  ←  { title, thumbnail, links: [{ label, url }] }
+Browser  ←  { title, thumbnail, links: [{ label, url, filename }] }
 ```
 
 ---
@@ -136,6 +145,6 @@ so downloads from a hosted server are blocked. The site supports Instagram only 
 
 ## ⚠️ Disclaimer
 
-This project is for learning purposes. Only download content you **own** or have **permission** to use.
+This project was built by Harish for learning purposes. Only download content you **own** or have **permission** to use.
 Instagram's terms of service limit downloading outside its own features.
 This project is not affiliated with Instagram or Meta.

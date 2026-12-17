@@ -54,7 +54,7 @@
 /* ---------- tabs ---------- */
 .tab-switch {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 6px;
   padding: 6px;
   background: rgba(0,0,0,.35);
@@ -377,4 +377,67 @@ button.dl-link { width: 100%; text-align: left; cursor: pointer; }
   .creator-card { grid-template-columns: 1fr; text-align: center; }
   .creator-photo { max-width: 220px; margin: 0 auto; }
   .creator-info .d-flex { justify-content: center; }
+}
+
+/* =====================================================
+   Opening banner ("Created by Harish")
+   ===================================================== */
+body.splash-on { overflow: hidden; }
+#splash {
+  position: fixed; inset: 0; z-index: 2000;
+  display: grid; place-items: center;
+  background:
+    radial-gradient(600px circle at 30% 20%, rgba(124,58,237,.45), transparent 60%),
+    radial-gradient(600px circle at 75% 80%, rgba(236,72,153,.35), transparent 60%),
+    var(--gw-bg);
+  transition: opacity .6s ease, visibility .6s ease;
+  /* fallback: hides by itself even if JavaScript doesn't load */
+  animation: splash-auto-hide .6s ease 4s forwards;
+}
+#splash.hide { opacity: 0; visibility: hidden; pointer-events: none; }
+@keyframes splash-auto-hide { to { opacity: 0; visibility: hidden; pointer-events: none; } }
+
+.splash-inner { text-align: center; padding: 1.5rem; animation: splash-in .8s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes splash-in { from { opacity: 0; transform: translateY(20px) scale(.96); } to { opacity: 1; transform: none; } }
+
+.splash-photo {
+  width: 168px; height: 168px; margin: 0 auto 1.5rem; padding: 4px; border-radius: 50%;
+  background: conic-gradient(from var(--ang, 0deg), var(--gw-violet), var(--gw-pink), var(--gw-orange), var(--gw-violet));
+  animation: spin-border 4s linear infinite;
+  box-shadow: 0 20px 60px -10px rgba(236,72,153,.6);
+}
+.splash-photo img {
+  width: 100%; height: 100%; object-fit: cover; object-position: center 20%;
+  border-radius: 50%; border: 4px solid var(--gw-bg); display: block; background: #111;
+}
+.splash-brand {
+  display: inline-flex; align-items: center; gap: .6rem;
+  font-size: clamp(2rem, 6vw, 3rem); font-weight: 900; letter-spacing: -.03em;
+}
+.splash-brand .brand-icon { width: 48px; height: 48px; font-size: 1.5rem; border-radius: 14px; }
+.splash-credit {
+  margin: .5rem 0 1.5rem; font-size: 1.15rem; color: rgba(255,255,255,.75);
+  animation: splash-in .8s .3s cubic-bezier(.2,.8,.2,1) both;
+}
+.splash-bar { width: 200px; height: 4px; margin: 0 auto; border-radius: 4px; background: rgba(255,255,255,.1); overflow: hidden; }
+.splash-bar span {
+  display: block; height: 100%; width: 0; border-radius: 4px;
+  background: linear-gradient(90deg, var(--gw-violet), var(--gw-pink), var(--gw-orange));
+  animation: splash-load 2.4s ease forwards;
+}
+@keyframes splash-load { to { width: 100%; } }
+
+/* small creator badge in the hero */
+.creator-chip {
+  display: inline-flex; align-items: center; gap: .5rem;
+  padding: .3rem .9rem .3rem .3rem; border-radius: 999px;
+  background: var(--gw-glass); border: 1px solid var(--gw-border);
+  color: rgba(255,255,255,.85); font-size: .85rem; font-weight: 500;
+  transition: border-color .2s, transform .2s;
+}
+.creator-chip:hover { border-color: rgba(236,72,153,.6); transform: translateY(-1px); color: #fff; }
+.creator-chip img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; object-position: center 20%; }
+
+@media (prefers-reduced-motion: reduce) {
+  #splash { animation: splash-auto-hide .01s 2s forwards !important; }
 }

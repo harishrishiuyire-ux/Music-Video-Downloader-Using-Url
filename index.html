@@ -53,7 +53,23 @@
     @keyframes shine { to { background-position: 200% center; } }
   </style>
 </head>
-<body>
+<body class="splash-on">
+
+  <!-- ================= OPENING BANNER (shows first, then fades into the site) ================= -->
+  <div id="splash" role="dialog" aria-label="GrabWave, created by Harish">
+    <div class="splash-inner">
+      <div class="splash-photo">
+        <img src="images/harish.jpg" alt="Harish" width="320" height="400" />
+      </div>
+      <div class="splash-brand">
+        <span class="brand-icon"><i class="bi bi-soundwave"></i></span>
+        <span>Grab<span class="gradient-text">Wave</span></span>
+      </div>
+      <p class="splash-credit">Created by <strong class="gradient-text">Harish</strong></p>
+      <div class="splash-bar"><span></span></div>
+      <button type="button" id="splashSkip" class="btn btn-sm btn-ghost mt-4">Enter site <i class="bi bi-arrow-right ms-1"></i></button>
+    </div>
+  </div>
 
   <!-- animated background blobs -->
   <div class="blob blob-1"></div>
@@ -84,9 +100,15 @@
 
   <!-- ================= HERO + DOWNLOADER ================= -->
   <header class="container text-center hero" id="downloader">
-    <span class="badge rounded-pill pill-badge mb-4">
-      <i class="bi bi-lightning-charge-fill"></i> Fast · Free · No sign-up
-    </span>
+    <div class="d-flex flex-wrap justify-content-center gap-2 mb-4">
+      <span class="badge rounded-pill pill-badge">
+        <i class="bi bi-lightning-charge-fill"></i> Fast · Free · No sign-up
+      </span>
+      <a href="#creator" class="creator-chip text-decoration-none">
+        <img src="images/harish.jpg" alt="" width="28" height="28" />
+        <span>Created by <strong>Harish</strong></span>
+      </a>
+    </div>
     <h1 class="hero-title mb-3">
       Save any Instagram reel<br /><span class="gradient-text">in one click.</span>
     </h1>

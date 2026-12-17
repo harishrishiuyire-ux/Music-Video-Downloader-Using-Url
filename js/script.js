@@ -6,7 +6,21 @@
 
   // ---------- config per tab ----------
   const IG_PATTERN = /^https?:\/\/(www\.)?instagram\.com\/(reel|reels|p|tv)\/[\w-]+/i;
-  const YT_PATTERN = /^https?:\/\/((www|m|music)\.)?(youtube\.com\/(watch\?v=|shorts\/|embed\/)|youtu\.be\/)[\w-]{6,}/i;
+  // Same rules as youtubeId() in api/download.js
+  const YT_HOSTS = ["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "www.youtu.be"];
+  function youtubeId(raw) {
+    let u;
+    try { u = new URL(String(raw).trim()); } catch { return null; }
+    const host = u.hostname.toLowerCase();
+    if (!/^https?:$/.test(u.protocol) || !YT_HOSTS.includes(host)) return null;
+    const parts = u.pathname.split("/").filter(Boolean);
+    let id = null;
+    if (host.endsWith("youtu.be")) id = parts[0];
+    else if (parts[0] === "watch") id = u.searchParams.get("v");
+    else if (["shorts", "embed", "live", "v"].includes(parts[0])) id = parts[1];
+    return id && /^[\w-]{11}$/.test(id) ? id : null;
+  }
+  const YT_PATTERN = { test: (url) => youtubeId(url) !== null };
 
   const MODES = {
     "ig-video": {
@@ -26,7 +40,7 @@
     "yt-video": {
       placeholder: "https://www.youtube.com/watch?v=...  or  https://youtu.be/...",
       pattern: YT_PATTERN,
-      error: "Please paste a valid YouTube video or Shorts link.",
+      error: "Please paste a valid YouTube link: youtube.com/watch?v=…, youtu.be/…, youtube.com/shorts/… or youtube.com/embed/…",
       notice: "Heads up: YouTube often blocks server downloads, so some videos may not work.",
       qualities: [["1080", "1080p (MP4)"], ["720", "720p (MP4)"], ["480", "480p (MP4)"], ["360", "360p (MP4)"], ["audio", "Audio only (MP3)"]],
       type: "video",
@@ -46,6 +60,31 @@
   const progress = $("#progress");
   const toast = new bootstrap.Toast($("#toast"), { delay: 3200 });
   $("#year").textContent = new Date().getFullYear();
+
+  const REQUEST_TIMEOUT_MS = 40000;
+  const ERROR_TITLES = {
+    host_blocked: "YouTube blocked the download server",
+    invalid_url: "Link not supported",
+    private: "Private content",
+    unavailable: "Not available",
+    age_restricted: "Age-restricted content",
+    region_locked: "Not available in this region",
+    live: "Live stream",
+    paid: "Paid content",
+    protected: "Protected video",
+    too_long: "Video too long",
+    unsupported_format: "Format not available",
+    rate_limited: "Too many requests",
+    timeout: "Request timed out",
+    network: "Can't reach the download server",
+    fetch_failed: "Couldn't fetch the media",
+    service_changed: "Download server needs an update",
+    service_disabled: "Service disabled",
+    auth: "API key rejected",
+    not_configured: "Backend not configured yet",
+    bad_response: "Unexpected server reply",
+    offline: "You're offline",
+  };
 
   let mode = "ig-video";
   let busy = false;
@@ -132,7 +171,9 @@
       setStep(2, 0, "Starting download…");
       const res = await fetch(url);
       if (!res.ok || !res.body) throw new Error("stream");
-      const total = +res.headers.get("Content-Length") || 0;
+      const total = +res.headers.get("Content-Length") || +res.headers.get("Estimated-Content-Length") || 0;
+      const sz = result.querySelector(".file-size");
+      if (sz && total) { sz.innerHTML = `<i class="bi bi-hdd me-1"></i>File size: ${fmtBytes(total)}`; sz.classList.remove("d-none"); }
       const reader = res.body.getReader();
       const chunks = [];
       let got = 0;
@@ -147,6 +188,7 @@
       const blob = new Blob(chunks, { type: res.headers.get("Content-Type") || "application/octet-stream" });
       saveBlob(blob, filename);
       setStep(3, 100, `Saved · ${fmtBytes(blob.size)}`);
+      if (sz) { sz.innerHTML = `<i class="bi bi-hdd me-1"></i>File size: ${fmtBytes(blob.size)}`; sz.classList.remove("d-none"); }
       notify("Saved to your Downloads folder", "bi-check-circle-fill");
       return true;
     } catch {
@@ -225,7 +267,9 @@
         </div>
         <div class="col-md-8">
           <span class="badge rounded-pill fmt-badge mb-2">${ext.toUpperCase()}</span>
-          <h6 class="fw-bold mb-3 text-break">${escapeHTML(data.title || "Your file is ready")}</h6>
+          <h6 class="fw-bold mb-1 text-break">${escapeHTML(data.title || "Your file is ready")}</h6>
+          ${data.author ? `<p class="small text-white-50 mb-1"><i class="bi bi-person-circle me-1"></i>${escapeHTML(data.author)}</p>` : ""}
+          <p class="small text-white-50 mb-3 file-size d-none"></p>
           <div class="d-flex flex-column gap-2">${links || '<span class="text-white-50 small">No download links returned.</span>'}</div>
         </div>
       </div>`;
@@ -243,12 +287,18 @@
     });
   }
 
-  function renderNotice(title, msg) {
+  function renderNotice(title, msg, info = {}) {
+    const preview = info.title || info.thumbnail
+      ? `<div class="d-flex gap-3 align-items-center mt-3 pt-3 notice-preview">
+           ${info.thumbnail ? `<img src="${escapeHTML(info.thumbnail)}" alt="" class="notice-thumb" />` : ""}
+           <div class="small min-w-0"><div class="fw-semibold text-break">${escapeHTML(info.title || "")}</div>
+             ${info.author ? `<div class="text-white-50">${escapeHTML(info.author)}</div>` : ""}</div>
+         </div>` : "";
     result.innerHTML = `
       <div class="d-flex gap-3 align-items-start">
         <i class="bi bi-exclamation-triangle-fill fs-3" style="color: var(--gw-orange);"></i>
         <div><h6 class="fw-bold mb-1">${escapeHTML(title)}</h6><p class="small text-white-50 mb-0">${escapeHTML(msg)}</p></div>
-      </div>`;
+      </div>${preview}`;
     result.classList.remove("d-none");
   }
 
@@ -332,9 +382,26 @@
         quality: quality.value,
       });
       setTimeout(() => busy && setStep(1), 400);
-      const res = await fetch(`/api/download?${params}`);
+      if (!navigator.onLine) throw Object.assign(new Error("Check your internet connection and try again."), { kind: "offline" });
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
+      let res;
+      try {
+        res = await fetch(`/api/download?${params}`, { signal: ctrl.signal });
+      } catch (netErr) {
+        throw netErr.name === "AbortError"
+          ? Object.assign(new Error("The request took too long. Try again, or pick a lower quality."), { kind: "timeout" })
+          : Object.assign(new Error("Couldn't reach this site's server. Check your connection and try again."), { kind: "network" });
+      } finally {
+        clearTimeout(timer);
+      }
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status });
+      if (!res.ok) {
+        throw Object.assign(new Error(data.error || `Request failed (HTTP ${res.status}).`), {
+          kind: data.kind || (res.status === 504 ? "timeout" : "unknown"),
+          info: { title: data.title, author: data.author, thumbnail: data.thumbnail },
+        });
+      }
 
       renderResult(data, ext);
       addHistory(url, mode, data.title);
@@ -350,9 +417,7 @@
       }
     } catch (ex) {
       hideProgress();
-      if (ex.status === 501) renderNotice("Backend not configured yet", ex.message);
-      else if (/YouTube is blocking/.test(ex.message)) renderNotice("YouTube download not available", ex.message);
-      else renderNotice("Couldn't fetch that link", ex.message || "Check the link and try again.");
+      renderNotice(ERROR_TITLES[ex.kind] || "Couldn't fetch that link", ex.message || "Check the link and try again.", ex.info);
     } finally {
       setLoading(false);
     }

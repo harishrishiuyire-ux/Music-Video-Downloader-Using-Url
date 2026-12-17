@@ -115,6 +115,27 @@ Browser  ←  { title, thumbnail, links: [{ label, url }] }
 
 ---
 
+## 🧪 Tests
+
+```bash
+npm test
+```
+
+Runs `tests/api.test.mjs` (Node's built-in test runner, no extra packages). cobalt and YouTube are mocked, so the tests cover:
+URL validation for every supported link format, MP4/MP3 requests, title/thumbnail preview, every cobalt error code,
+network failures, timeouts and Instagram. They can't prove that YouTube or Instagram will serve a given video to your server.
+
+### Supported YouTube links
+`youtube.com/watch?v=ID` · `youtu.be/ID` · `youtube.com/shorts/ID` · `youtube.com/embed/ID` · `youtube.com/live/ID`
+(also `m.` and `music.` hosts; tracking parameters such as `?si=` are removed).
+
+### Hosting limitation (YouTube)
+YouTube often asks servers in cloud data centres (Railway, Vercel, AWS…) to sign in to prove they aren't bots.
+cobalt reports this as `error.api.youtube.login`, and the site shows **"YouTube blocked the download server"**.
+The app makes one attempt and reports it. It does not try to get around YouTube's sign-in or bot checks.
+
+---
+
 ## ⚠️ Disclaimer
 
 This project is for learning purposes. Only download content you **own** or have **permission** to use.

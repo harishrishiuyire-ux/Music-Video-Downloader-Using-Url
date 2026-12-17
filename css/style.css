@@ -348,3 +348,8 @@ button.dl-link { width: 100%; text-align: left; cursor: pointer; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .reveal { opacity: 1; transform: none; }
 }
+
+/* error notice preview (title + thumbnail of the video that failed) */
+.notice-preview { border-top: 1px solid var(--gw-border); }
+.notice-thumb { width: 96px; aspect-ratio: 16/9; object-fit: cover; border-radius: 10px; flex: none; }
+.min-w-0 { min-width: 0; }

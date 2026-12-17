@@ -39,6 +39,9 @@ export default async function handler(req, res) {
     url,
     downloadMode: isAudio ? "audio" : "auto",
     filenameStyle: "pretty",
+    // Always send the file through cobalt's tunnel. The tunnel serves it as an
+    // attachment, so the browser downloads it instead of opening a new tab.
+    alwaysProxy: true,
   };
   if (isAudio) {
     body.audioFormat = "mp3";
@@ -69,8 +72,8 @@ function sendCobalt(res, d, isAudio) {
     case "tunnel":
     case "redirect":
       return res.status(200).json({
-        title: d.filename || "Your file is ready",
-        links: [{ label: isAudio ? "Download MP3" : "Download MP4", url: d.url }],
+        title: (d.filename || "Your file is ready").replace(/\.\w{2,4}$/, ""),
+        links: [{ label: isAudio ? "Download MP3" : "Download MP4", url: d.url, filename: d.filename || "" }],
       });
 
     case "picker": {

@@ -5,24 +5,27 @@
   "use strict";
 
   // ---------- config per tab ----------
+  const IG_PATTERN = /^https?:\/\/(www\.)?instagram\.com\/(reel|reels|p|tv)\/[\w-]+/i;
+  const YT_PATTERN = /^https?:\/\/((www|m|music)\.)?(youtube\.com\/(watch\?v=|shorts\/|embed\/)|youtu\.be\/)[\w-]{6,}/i;
+
   const MODES = {
     "ig-video": {
       placeholder: "https://www.instagram.com/reel/...",
-      pattern: /^https?:\/\/(www\.)?instagram\.com\/(reel|reels|p|tv)\/[\w-]+/i,
+      pattern: IG_PATTERN,
       error: "Please paste a valid Instagram reel or post link.",
       qualities: [["max", "Best available (MP4)"], ["720", "720p (MP4)"], ["480", "480p (MP4)"]],
       type: "video",
     },
     "ig-audio": {
       placeholder: "https://www.instagram.com/reel/...",
-      pattern: /^https?:\/\/(www\.)?instagram\.com\/(reel|reels|p|tv)\/[\w-]+/i,
+      pattern: IG_PATTERN,
       error: "Please paste a valid Instagram reel or post link.",
       qualities: [["320", "MP3 · 320 kbps"], ["256", "MP3 · 256 kbps"], ["128", "MP3 · 128 kbps"]],
       type: "audio",
     },
     "yt-video": {
       placeholder: "https://www.youtube.com/watch?v=...  or  https://youtu.be/...",
-      pattern: /^https?:\/\/((www|m)\.)?(youtube\.com\/(watch\?v=|shorts\/|embed\/)|youtu\.be\/)[\w-]{6,}/i,
+      pattern: YT_PATTERN,
       error: "Please paste a valid YouTube video or Shorts link.",
       notice: "Heads up: YouTube often blocks server downloads, so some videos may not work.",
       qualities: [["1080", "1080p (MP4)"], ["720", "720p (MP4)"], ["480", "480p (MP4)"], ["360", "360p (MP4)"], ["audio", "Audio only (MP3)"]],
@@ -40,35 +43,47 @@
   const quality = $("#quality");
   const submitBtn = $("#submitBtn");
   const result = $("#result");
-  const toastEl = $("#toast");
-  const toast = new bootstrap.Toast(toastEl, { delay: 3000 });
+  const progress = $("#progress");
+  const toast = new bootstrap.Toast($("#toast"), { delay: 3200 });
   $("#year").textContent = new Date().getFullYear();
 
   let mode = "ig-video";
+  let busy = false;
 
   // ---------- helpers ----------
-  const notify = (msg) => { $("#toastMsg").textContent = msg; toast.show(); };
-  const escapeHTML = (s) => String(s).replace(/[&<>"']/g, (c) =>
+  const notify = (msg, icon = "bi-info-circle") => {
+    $("#toastIcon").className = `bi ${icon}`;
+    $("#toastMsg").textContent = msg;
+    toast.show();
+  };
+  const escapeHTML = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmtBytes = (b) => !b ? "" : b < 1048576 ? `${(b / 1024).toFixed(0)} KB` : `${(b / 1048576).toFixed(1)} MB`;
+  const safeName = (s) => String(s || "grabwave").replace(/[\\/:*?"<>|]+/g, "").trim().slice(0, 120) || "grabwave";
 
   function setMode(newMode) {
     mode = newMode;
     const cfg = MODES[mode];
-    tabs.forEach((t) => t.classList.toggle("active", t.dataset.mode === mode));
+    tabs.forEach((t) => {
+      const on = t.dataset.mode === mode;
+      t.classList.toggle("active", on);
+      t.setAttribute("aria-selected", on);
+    });
     document.body.classList.toggle("yt-mode", mode.startsWith("yt"));
     input.placeholder = cfg.placeholder;
     quality.innerHTML = cfg.qualities.map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
     clearError();
     result.classList.add("d-none");
-    const n = document.getElementById("modeNotice");
-    n.textContent = cfg.notice || "";
+    const n = $("#modeNotice");
+    n.innerHTML = cfg.notice ? `<i class="bi bi-exclamation-circle me-1"></i>${cfg.notice}` : "";
     n.classList.toggle("d-none", !cfg.notice);
   }
 
   function showError(msg) {
     err.textContent = msg;
     err.classList.remove("d-none");
-    wrap.classList.add("invalid");
+    wrap.classList.add("invalid", "shake");
+    setTimeout(() => wrap.classList.remove("shake"), 450);
   }
   function clearError() {
     err.classList.add("d-none");
@@ -76,58 +91,156 @@
   }
 
   function setLoading(on) {
+    busy = on;
     submitBtn.disabled = on;
     submitBtn.querySelector(".spinner-border").classList.toggle("d-none", !on);
     submitBtn.querySelector(".btn-label").classList.toggle("d-none", on);
   }
 
-  // auto-switch tab if user pastes a link from the other platform
   function autoDetect(url) {
-    if (MODES["yt-video"].pattern.test(url) && !mode.startsWith("yt")) setMode("yt-video");
-    else if (MODES["ig-video"].pattern.test(url) && mode.startsWith("yt")) setMode("ig-video");
+    if (YT_PATTERN.test(url) && !mode.startsWith("yt")) setMode("yt-video");
+    else if (IG_PATTERN.test(url) && mode.startsWith("yt")) setMode("ig-video");
+    $("#clearBtn").classList.toggle("d-none", !input.value);
   }
 
-  // ---------- history (localStorage, wrapped in try/catch) ----------
+  // ---------- progress stepper ----------
+  const STEPS = ["Checking link", "Fetching media", "Downloading"];
+  function setStep(i, pct = null, label = "") {
+    progress.classList.remove("d-none");
+    progress.querySelectorAll(".pstep").forEach((el, k) => {
+      el.classList.toggle("done", k < i);
+      el.classList.toggle("current", k === i);
+    });
+    const bar = progress.querySelector(".pbar-fill");
+    const text = progress.querySelector(".pbar-text");
+    if (pct === null) {
+      bar.classList.add("indeterminate");
+      bar.style.width = "";
+    } else {
+      bar.classList.remove("indeterminate");
+      bar.style.width = `${Math.max(2, Math.min(100, pct))}%`;
+    }
+    text.textContent = label || STEPS[i] + "…";
+  }
+  const hideProgress = () => progress.classList.add("d-none");
+
+  // ---------- direct download ----------
+  // Downloads the file inside the page (with real progress) and saves it,
+  // so it goes straight to the Downloads folder instead of opening a new tab.
+  async function directDownload(url, filename) {
+    try {
+      setStep(2, 0, "Starting download…");
+      const res = await fetch(url);
+      if (!res.ok || !res.body) throw new Error("stream");
+      const total = +res.headers.get("Content-Length") || 0;
+      const reader = res.body.getReader();
+      const chunks = [];
+      let got = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        got += value.length;
+        setStep(2, total ? (got / total) * 100 : null,
+          total ? `Downloading… ${fmtBytes(got)} / ${fmtBytes(total)}` : `Downloading… ${fmtBytes(got)}`);
+      }
+      const blob = new Blob(chunks, { type: res.headers.get("Content-Type") || "application/octet-stream" });
+      saveBlob(blob, filename);
+      setStep(3, 100, `Saved · ${fmtBytes(blob.size)}`);
+      notify("Saved to your Downloads folder", "bi-check-circle-fill");
+      return true;
+    } catch {
+      // Fallback: the server sends the file as an attachment, so this still
+      // downloads without leaving the page.
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setStep(3, 100, "Download started");
+      notify("Download started", "bi-download");
+      return false;
+    }
+  }
+
+  function saveBlob(blob, filename) {
+    const href = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = href;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(href), 10000);
+  }
+
+  // ---------- history ----------
   const HKEY = "grabwave_history";
   const loadHistory = () => { try { return JSON.parse(localStorage.getItem(HKEY)) || []; } catch { return []; } };
   const saveHistory = (h) => { try { localStorage.setItem(HKEY, JSON.stringify(h)); } catch {} };
 
-  function addHistory(url, m) {
+  function addHistory(url, m, title) {
     const h = loadHistory().filter((x) => x.url !== url || x.mode !== m);
-    h.unshift({ url, mode: m, t: Date.now() });
-    saveHistory(h.slice(0, 5));
+    h.unshift({ url, mode: m, title, t: Date.now() });
+    saveHistory(h.slice(0, 6));
     renderHistory();
+  }
+
+  function timeAgo(t) {
+    const s = Math.floor((Date.now() - t) / 1000);
+    if (s < 60) return "just now";
+    if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+    if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+    return `${Math.floor(s / 86400)} d ago`;
   }
 
   function renderHistory() {
     const h = loadHistory();
     $("#historyWrap").classList.toggle("d-none", h.length === 0);
-    const icon = { "ig-video": "bi-camera-reels", "ig-audio": "bi-music-note", "yt-video": "bi-play-btn" };
+    const icon = { "ig-video": "bi-camera-reels", "ig-audio": "bi-music-note-beamed", "yt-video": "bi-play-btn" };
     $("#historyList").innerHTML = h.map((x, i) =>
-      `<li data-i="${i}"><i class="bi ${icon[x.mode]}"></i><span class="h-url">${escapeHTML(x.url)}</span><i class="bi bi-arrow-repeat"></i></li>`
+      `<li data-i="${i}" title="Use this link again">
+         <span class="h-icon h-${x.mode.slice(0, 2)}"><i class="bi ${icon[x.mode]}"></i></span>
+         <span class="h-body"><span class="h-url">${escapeHTML(x.title || x.url)}</span>
+           <span class="h-time">${timeAgo(x.t)}</span></span>
+         <i class="bi bi-arrow-repeat"></i></li>`
     ).join("");
   }
 
   // ---------- render result ----------
-  function renderResult(data) {
-    const links = (data.links || []).map((l) =>
-      `<a class="dl-link" href="${escapeHTML(l.url)}" target="_blank" rel="noopener" download>
+  function renderResult(data, ext) {
+    const links = (data.links || []).map((l, i) =>
+      `<button type="button" class="dl-link" data-i="${i}">
          <span><i class="bi bi-file-earmark-arrow-down me-2"></i>${escapeHTML(l.label)}</span>
-         <i class="bi bi-download"></i></a>`).join("");
+         <i class="bi bi-download"></i></button>`).join("");
 
     result.innerHTML = `
       <div class="row g-3 align-items-center">
-        <div class="col-md-5">
-          ${data.thumbnail ? `<img class="result-thumb" src="${escapeHTML(data.thumbnail)}" alt="thumbnail" />`
-                           : `<div class="result-thumb d-grid" style="place-items:center;"><i class="bi bi-film fs-1 text-white-50"></i></div>`}
+        <div class="col-md-4">
+          ${data.thumbnail ? `<img class="result-thumb" src="${escapeHTML(data.thumbnail)}" alt="" />`
+            : `<div class="result-thumb d-grid" style="place-items:center;">
+                 <i class="bi ${ext === "mp3" ? "bi-music-note-beamed" : "bi-film"} fs-1 text-white-50"></i></div>`}
         </div>
-        <div class="col-md-7">
-          <h6 class="fw-bold mb-1">${escapeHTML(data.title || "Your file is ready")}</h6>
-          ${data.author ? `<p class="small text-white-50 mb-3">by ${escapeHTML(data.author)}</p>` : ""}
+        <div class="col-md-8">
+          <span class="badge rounded-pill fmt-badge mb-2">${ext.toUpperCase()}</span>
+          <h6 class="fw-bold mb-3 text-break">${escapeHTML(data.title || "Your file is ready")}</h6>
           <div class="d-flex flex-column gap-2">${links || '<span class="text-white-50 small">No download links returned.</span>'}</div>
         </div>
       </div>`;
     result.classList.remove("d-none");
+
+    result.querySelectorAll(".dl-link").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (busy) return;
+        const l = data.links[+btn.dataset.i];
+        const name = safeName(l.filename || data.title);
+        setLoading(true);
+        await directDownload(l.url, /\.\w{2,4}$/.test(name) ? name : `${name}.${ext}`);
+        setLoading(false);
+      });
+    });
   }
 
   function renderNotice(title, msg) {
@@ -144,15 +257,46 @@
 
   input.addEventListener("input", () => { clearError(); autoDetect(input.value.trim()); });
 
+  $("#clearBtn").addEventListener("click", () => {
+    input.value = "";
+    autoDetect("");
+    result.classList.add("d-none");
+    hideProgress();
+    input.focus();
+  });
+
   $("#pasteBtn").addEventListener("click", async () => {
     try {
-      const text = await navigator.clipboard.readText();
-      input.value = text.trim();
-      autoDetect(input.value);
-      input.focus();
+      const text = (await navigator.clipboard.readText()).trim();
+      input.value = text;
+      autoDetect(text);
+      if (MODES[mode].pattern.test(text)) form.requestSubmit();
+      else input.focus();
     } catch {
-      notify("Clipboard blocked – press Ctrl+V / long-press to paste.");
+      notify("Clipboard blocked – press Ctrl+V or long-press to paste.", "bi-clipboard-x");
     }
+  });
+
+  // drag & drop a link onto the card
+  const card = $(".glass-card");
+  ["dragenter", "dragover"].forEach((ev) => card.addEventListener(ev, (e) => { e.preventDefault(); card.classList.add("drop"); }));
+  ["dragleave", "drop"].forEach((ev) => card.addEventListener(ev, () => card.classList.remove("drop")));
+  card.addEventListener("drop", (e) => {
+    e.preventDefault();
+    const text = (e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text/plain") || "").trim();
+    if (text) { input.value = text; autoDetect(text); }
+  });
+
+  // spotlight that follows the cursor on the card
+  card.addEventListener("pointermove", (e) => {
+    const r = card.getBoundingClientRect();
+    card.style.setProperty("--mx", `${e.clientX - r.left}px`);
+    card.style.setProperty("--my", `${e.clientY - r.top}px`);
+  });
+
+  // keyboard: "/" focuses the link box
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "/" && document.activeElement !== input) { e.preventDefault(); input.focus(); }
   });
 
   $("#historyList").addEventListener("click", (e) => {
@@ -161,33 +305,51 @@
     const item = loadHistory()[+li.dataset.i];
     setMode(item.mode);
     input.value = item.url;
+    autoDetect(item.url);
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
   $("#clearHistory").addEventListener("click", () => { saveHistory([]); renderHistory(); });
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (busy) return;
     const url = input.value.trim();
     const cfg = MODES[mode];
     if (!url) return showError("Paste a link first.");
     if (!cfg.pattern.test(url)) return showError(cfg.error);
 
+    const isAudio = cfg.type === "audio" || quality.value === "audio";
+    const ext = isAudio ? "mp3" : "mp4";
+
     setLoading(true);
     result.classList.add("d-none");
+    setStep(0);
     try {
       const params = new URLSearchParams({
         url,
         platform: mode.startsWith("yt") ? "youtube" : "instagram",
-        type: quality.value === "audio" ? "audio" : cfg.type,
+        type: isAudio ? "audio" : "video",
         quality: quality.value,
       });
+      setTimeout(() => busy && setStep(1), 400);
       const res = await fetch(`/api/download?${params}`);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status });
-      renderResult(data);
-      addHistory(url, mode);
-      notify("Links ready!");
+
+      renderResult(data, ext);
+      addHistory(url, mode, data.title);
+
+      // one file → start the download right away
+      if (data.links?.length === 1) {
+        const l = data.links[0];
+        const name = safeName(l.filename || data.title);
+        await directDownload(l.url, /\.\w{2,4}$/.test(name) ? name : `${name}.${ext}`);
+      } else {
+        hideProgress();
+        notify("Pick a file to download", "bi-collection");
+      }
     } catch (ex) {
+      hideProgress();
       if (ex.status === 501) renderNotice("Backend not configured yet", ex.message);
       else if (/YouTube is blocking/.test(ex.message)) renderNotice("YouTube download not available", ex.message);
       else renderNotice("Couldn't fetch that link", ex.message || "Check the link and try again.");
@@ -195,6 +357,16 @@
       setLoading(false);
     }
   });
+
+  // ---------- scroll reveal ----------
+  const io = new IntersectionObserver((entries) => entries.forEach((en) => {
+    if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); }
+  }), { threshold: 0.15 });
+  document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
+
+  // navbar shadow on scroll
+  const nav = $(".glass-nav");
+  addEventListener("scroll", () => nav.classList.toggle("scrolled", scrollY > 20), { passive: true });
 
   // init
   setMode(mode);

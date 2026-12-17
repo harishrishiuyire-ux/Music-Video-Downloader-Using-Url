@@ -91,41 +91,27 @@ vercel --prod   # production deployment
 ## 🔌 Connect a downloader backend
 
 Web pages can't fetch media straight from Instagram or YouTube, so the front end calls
-`/api/download`, which passes the request on to a downloader service of your choice.
+`/api/download`, which passes the request on to your own
+[cobalt](https://github.com/imputnet/cobalt) instance (for example, one deployed with Railway's cobalt template).
+Use the address of cobalt's **api** service, not its web service.
 
 In **Vercel → Project → Settings → Environment Variables**, add:
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `DOWNLOADER_API_URL` | ✅ | Your downloader service's endpoint |
-| `DOWNLOADER_API_KEY` | optional | Sent as `Authorization: Bearer <key>` |
+| `DOWNLOADER_API_URL` | ✅ | Your cobalt API address, e.g. `https://api-production-xxxx.up.railway.app` |
+| `DOWNLOADER_API_KEY` | optional | Your cobalt API key, sent as `Authorization: Api-Key <key>` |
 
 Then **redeploy**. Until it's set, the page shows a *"Backend not configured yet"* notice.
 
-### API contract
+### How a request flows
 
-**Request** (from the browser):
 ```
-GET /api/download?url=<link>&platform=instagram|youtube&type=video|audio&quality=<value>
+Browser  →  GET /api/download?url=<link>&type=video|audio&quality=<value>
+Vercel   →  POST <DOWNLOADER_API_URL>/   { url, downloadMode, videoQuality | audioFormat + audioBitrate }
+cobalt   →  { status: "tunnel" | "redirect" | "picker" | "error", ... }
+Browser  ←  { title, thumbnail, links: [{ label, url }] }
 ```
-
-**Request** (to your service):
-```json
-POST DOWNLOADER_API_URL
-{ "url": "...", "platform": "youtube", "type": "video", "quality": "720" }
-```
-
-**Response** expected by the front end:
-```json
-{
-  "title": "Video title",
-  "author": "Channel or account",
-  "thumbnail": "https://...",
-  "links": [{ "label": "MP4 720p", "url": "https://..." }]
-}
-```
-
-If your service sends back a different shape, edit the `normalize()` function in `api/download.js`.
 
 ---
 

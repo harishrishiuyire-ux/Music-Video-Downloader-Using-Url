@@ -10,14 +10,14 @@
       placeholder: "https://www.instagram.com/reel/...",
       pattern: /^https?:\/\/(www\.)?instagram\.com\/(reel|reels|p|tv)\/[\w-]+/i,
       error: "Please paste a valid Instagram reel or post link.",
-      qualities: [["best", "Best available (MP4)"], ["720", "720p (MP4)"], ["480", "480p (MP4)"]],
+      qualities: [["max", "Best available (MP4)"], ["720", "720p (MP4)"], ["480", "480p (MP4)"]],
       type: "video",
     },
     "ig-audio": {
       placeholder: "https://www.instagram.com/reel/...",
       pattern: /^https?:\/\/(www\.)?instagram\.com\/(reel|reels|p|tv)\/[\w-]+/i,
       error: "Please paste a valid Instagram reel or post link.",
-      qualities: [["320", "MP3 · 320 kbps"], ["192", "MP3 · 192 kbps"], ["128", "MP3 · 128 kbps"]],
+      qualities: [["320", "MP3 · 320 kbps"], ["256", "MP3 · 256 kbps"], ["128", "MP3 · 128 kbps"]],
       type: "audio",
     },
     "yt-video": {

@@ -1,15 +1,15 @@
 // Vercel Serverless Function: /api/download
 //
-// The browser cannot fetch Instagram/YouTube media directly (CORS + signed URLs),
-// so the page calls this function. It forwards the request to a downloader
-// service you choose and have the rights to use, configured with env variables
-// in Vercel → Project → Settings → Environment Variables:
+// Forwards the request to your own cobalt instance (https://github.com/imputnet/cobalt).
+// Set these in Vercel → Project → Settings → Environment Variables:
 //
-//   DOWNLOADER_API_URL   e.g. https://your-provider.example.com/v1/fetch
-//   DOWNLOADER_API_KEY   (optional) your key for that provider
+//   DOWNLOADER_API_URL   your cobalt API address, e.g. https://api-production-xxxx.up.railway.app
+//   DOWNLOADER_API_KEY   (optional) the API key, if your instance has API_AUTH_REQUIRED=1
 //
-// Expected provider response shape (adapt `normalize()` to your provider):
-//   { title, author, thumbnail, links: [{ label, url }] }
+// Returns to the browser: { title, author, thumbnail, links: [{ label, url }] }
+
+const VIDEO_QUALITIES = new Set(["max", "2160", "1440", "1080", "720", "480", "360", "240", "144"]);
+const AUDIO_BITRATES = new Set(["320", "256", "128", "96", "64"]);
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -18,15 +18,11 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const { url, platform, type = "video", quality = "best" } = req.query;
+  const { url, type = "video", quality = "max" } = req.query;
 
-  if (!url || !/^https?:\/\//i.test(url)) {
-    return res.status(400).json({ error: "A valid URL is required." });
-  }
-  const allowed = /(^|\.)(instagram\.com|youtube\.com|youtu\.be)$/i;
   let host;
-  try { host = new URL(url).hostname; } catch { return res.status(400).json({ error: "Invalid URL." }); }
-  if (!allowed.test(host)) {
+  try { host = new URL(url).hostname; } catch { return res.status(400).json({ error: "A valid URL is required." }); }
+  if (!/(^|\.)(instagram\.com|youtube\.com|youtu\.be)$/i.test(host)) {
     return res.status(400).json({ error: "Only Instagram and YouTube links are supported." });
   }
 
@@ -37,38 +33,78 @@ export default async function handler(req, res) {
     });
   }
 
-  try {
-    const upstream = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(process.env.DOWNLOADER_API_KEY && { Authorization: `Bearer ${process.env.DOWNLOADER_API_KEY}` }),
-      },
-      body: JSON.stringify({ url, platform, type, quality }),
-    });
+  // Build the cobalt request body
+  const isAudio = type === "audio" || quality === "audio";
+  const body = {
+    url,
+    downloadMode: isAudio ? "audio" : "auto",
+    filenameStyle: "pretty",
+  };
+  if (isAudio) {
+    body.audioFormat = "mp3";
+    body.audioBitrate = AUDIO_BITRATES.has(quality) ? quality : "320";
+  } else {
+    body.videoQuality = VIDEO_QUALITIES.has(quality) ? quality : "max";
+    if (/youtu/i.test(host)) body.youtubeVideoContainer = "mp4";
+  }
 
+  const headers = { Accept: "application/json", "Content-Type": "application/json" };
+  if (process.env.DOWNLOADER_API_KEY) headers.Authorization = `Api-Key ${process.env.DOWNLOADER_API_KEY}`;
+
+  try {
+    const upstream = await fetch(endpoint.replace(/\/+$/, "") + "/", {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+    });
     const data = await upstream.json().catch(() => ({}));
-    if (!upstream.ok) {
-      return res.status(502).json({ error: data.error || data.message || "Downloader service returned an error." });
-    }
-    return res.status(200).json(normalize(data));
-  } catch (e) {
+    return sendCobalt(res, data, isAudio);
+  } catch {
     return res.status(502).json({ error: "Could not reach the downloader service." });
   }
 }
 
-// Map your provider's response into the shape the front end expects.
-function normalize(d) {
-  const links = Array.isArray(d.links)
-    ? d.links
-    : Array.isArray(d.formats)
-      ? d.formats.map((f) => ({ label: f.label || f.quality || f.ext || "Download", url: f.url }))
-      : d.url ? [{ label: "Download", url: d.url }] : [];
+function sendCobalt(res, d, isAudio) {
+  switch (d.status) {
+    case "tunnel":
+    case "redirect":
+      return res.status(200).json({
+        title: d.filename || "Your file is ready",
+        links: [{ label: isAudio ? "Download MP3" : "Download MP4", url: d.url }],
+      });
 
-  return {
-    title: d.title || "",
-    author: d.author || d.uploader || "",
-    thumbnail: d.thumbnail || d.thumb || "",
-    links: links.filter((l) => l && l.url),
-  };
+    case "picker": {
+      const links = (d.picker || []).map((p, i) => ({
+        label: `${p.type === "photo" ? "Photo" : "Video"} ${i + 1}`,
+        url: p.url,
+      }));
+      if (d.audio) links.push({ label: "Audio", url: d.audio });
+      return res.status(200).json({
+        title: "Multiple files found",
+        thumbnail: d.picker?.[0]?.thumb || "",
+        links,
+      });
+    }
+
+    case "local-processing":
+      return res.status(502).json({
+        error: "This video needs in-browser processing, which this site doesn't support. Try a different quality.",
+      });
+
+    case "error":
+      return res.status(502).json({ error: friendlyError(d.error?.code) });
+
+    default:
+      return res.status(502).json({ error: "Unexpected response from the downloader service." });
+  }
+}
+
+function friendlyError(code = "") {
+  if (code.includes("auth")) return "The downloader rejected the API key. Check DOWNLOADER_API_KEY in Vercel.";
+  if (code.includes("rate_exceeded")) return "Too many requests. Wait a minute and try again.";
+  if (code.includes("content.too_long")) return "This video is too long for the downloader.";
+  if (code.includes("content.video.private") || code.includes("content.post.private")) return "This post is private.";
+  if (code.includes("unavailable") || code.includes("fetch")) return "Couldn't get this video. It may be private, removed or blocked.";
+  if (code.includes("link")) return "That link isn't supported.";
+  return `Downloader error: ${code || "unknown"}`;
 }

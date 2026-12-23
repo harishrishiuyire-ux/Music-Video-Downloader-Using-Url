@@ -17,7 +17,8 @@ Built with **HTML, CSS (Bootstrap 5) and vanilla JavaScript**, with one serverle
 - ⬇️ **Direct download** – files save straight to your Downloads folder, with a progress bar and file size
 - 🔗 Works with every Instagram link type: `/reel/`, `/p/`, `/tv/`, `/username/reel/` and app **share links** (`/share/…`)
 - 🔍 Link checking, with a clear message if a non-Instagram link is pasted
-- 📋 One-click **Paste** button (starts the download automatically), drag & drop a link, press `/` to focus
+- 📋 **Paste to download** – paste a link (Ctrl+V, right-click → Paste, long-press on a phone, the Paste button, or drag & drop) and the download starts by itself
+- 🔗 Open `/?url=<instagram link>` (add `&type=audio` for MP3) to start a download straight from a link
 - 🕘 **Recent history** of your last 6 links (saved in the browser with localStorage)
 - 👋 **Opening banner** with the creator's photo and *“Created by Harish”*, which fades into the site (or click **Enter site**)
 - 🧑‍💻 **Meet the creator** section with photo, tech stack and GitHub link

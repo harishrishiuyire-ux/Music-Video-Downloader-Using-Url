@@ -1,6 +1,6 @@
 # Music-Video-Downloader-Using-Url
 
-**GrabWave** – a responsive web app for saving **Instagram videos (MP4)** and **Instagram audio (MP3)** from a link.
+**GrabWave** – a responsive web app for saving **Instagram videos (MP4)** and **Instagram audio (MP3)** from a link, plus **Listen Together** rooms where one person plays songs and everyone hears them at the same time.
 
 🔗 **Live site:** https://music-video-downloader-using-url.vercel.app
 👤 **Created by Harish** ([@harishrishiuyire-ux](https://github.com/harishrishiuyire-ux))
@@ -27,6 +27,19 @@ Built with **HTML, CSS (Bootstrap 5) and vanilla JavaScript**, with one serverle
 
 ---
 
+## 🎧 Listen Together (`/listen.html`)
+
+- **Create a room** → get a 6-character code and an invite link (`/listen.html?room=CODE`).
+- **The host controls the music**: search songs, play now, add to the queue, pause, skip. Songs play through YouTube's official embedded player.
+- **Listeners hear the same song at the same moment.** They tap *Start listening* once (browsers need a tap before playing sound), can change their own volume, and can **suggest songs** to the host.
+- Live member list, automatic re-sync if someone drifts more than 2 seconds, and a clear message if a video's owner doesn't allow embedding.
+- Search uses the **YouTube Data API** through `/api/search`, so the key never reaches the browser. Pasting a YouTube link works without search.
+- Live sync uses **Supabase Realtime** (broadcast + presence). No database tables are used.
+
+**Limitation:** anyone with a room's code can join it. Rooms aren't password-protected.
+
+---
+
 ## 🧱 Tech stack
 
 | Layer | Tech |
@@ -34,7 +47,9 @@ Built with **HTML, CSS (Bootstrap 5) and vanilla JavaScript**, with one serverle
 | Markup | HTML5 |
 | Styling | **Bootstrap 5.3** (CSS framework), Bootstrap Icons, Google Font *Outfit*, custom CSS |
 | Logic | Vanilla JavaScript (ES6+) |
-| Backend | Vercel Serverless Function (Node.js 22) + self-hosted [cobalt](https://github.com/imputnet/cobalt) |
+| Backend | Vercel Serverless Functions (Node.js 22) + self-hosted [cobalt](https://github.com/imputnet/cobalt) |
+| Live sync | Supabase Realtime |
+| Music | YouTube IFrame Player API + YouTube Data API v3 |
 | Hosting | Vercel |
 
 ### CSS types used
@@ -51,18 +66,22 @@ Built with **HTML, CSS (Bootstrap 5) and vanilla JavaScript**, with one serverle
 
 ```
 .
-├── index.html        # Page markup + internal <style> + inline styles
+├── index.html        # Downloader page (internal <style> + inline styles)
+├── listen.html       # Listen Together page
 ├── favicon.svg       # Tab icon
 ├── css/
 │   └── style.css     # External stylesheet
 ├── images/
 │   └── harish.jpg    # Creator photo (opening banner, hero badge, creator section)
 ├── js/
-│   └── script.js     # Banner, tabs, link checking, download + progress, history
+│   ├── script.js     # Downloader: banner, tabs, link checking, download + progress, history
+│   └── listen.js     # Listen Together: rooms, sync, player, queue, search
 ├── api/
-│   └── download.js   # Vercel serverless function → cobalt
+│   ├── download.js   # Downloader API → cobalt
+│   └── search.js     # Song search API → YouTube Data API
 ├── tests/
-│   └── api.test.mjs  # Backend tests (npm test)
+│   ├── api.test.mjs     # Downloader API tests
+│   └── search.test.mjs  # Search API tests
 ├── vercel.json       # Vercel config (headers, function time limit)
 ├── .vercelignore     # Keeps tests/README off the live site
 ├── package.json
@@ -116,6 +135,7 @@ In **Vercel → Project → Settings → Environment Variables**, add:
 |----------|----------|-------------|
 | `DOWNLOADER_API_URL` | ✅ | Your cobalt API address, e.g. `https://api-production-xxxx.up.railway.app` |
 | `DOWNLOADER_API_KEY` | optional | Your cobalt API key, sent as `Authorization: Api-Key <key>` |
+| `YT_API_KEY` | for song search | A YouTube Data API v3 key. Restrict it to the YouTube Data API in Google Cloud. Never commit it. |
 
 Then **redeploy**. Until it's set, the page shows a *"Backend not configured yet"* notice.
 

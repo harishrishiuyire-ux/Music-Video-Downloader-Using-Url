@@ -2,14 +2,20 @@
 // cobalt is mocked, so no network access is needed.
 import test from "node:test";
 import assert from "node:assert/strict";
-import handler, { detectPlatform, classifyError } from "../api/download.js";
+import handler, { detectPlatform, classifyError, resolveInstagramShare } from "../api/download.js";
 
 const REEL = "https://www.instagram.com/reel/C1abcDEF/";
 let cobaltCalls = [];
 
+let shareRedirect = null; // function(url) → Response, for instagram.com/share/… lookups
+
 function mockFetch(cobalt) {
   cobaltCalls = [];
   globalThis.fetch = async (url, opts = {}) => {
+    if (/instagram\.com\/share\//.test(String(url))) {
+      if (!shareRedirect) throw new TypeError("no network in tests");
+      return shareRedirect(String(url));
+    }
     cobaltCalls.push({ url, body: JSON.parse(opts.body), headers: opts.headers });
     if (typeof cobalt === "function") return cobalt(opts);
     return new Response(JSON.stringify(cobalt), { status: cobalt.status === "error" ? 400 : 200 });
@@ -30,7 +36,10 @@ process.env.DOWNLOADER_API_URL = "https://cobalt.example.test/";
 // ---------- URL validation ----------
 test("detectPlatform accepts Instagram reels, posts and IGTV", () => {
   for (const u of [REEL, "https://instagram.com/reels/C1abcDEF", "https://www.instagram.com/p/C1abcDEF/?igsh=x",
-    "https://www.instagram.com/tv/C1abcDEF/", "  https://www.instagram.com/reel/C1abcDEF/  "]) {
+    "https://www.instagram.com/tv/C1abcDEF/", "  https://www.instagram.com/reel/C1abcDEF/  ",
+    "https://www.instagram.com/share/JHiK37lIO", "https://www.instagram.com/share/reel/BAbc123xyz",
+    "https://www.instagram.com/share/p/BAbc123xyz/", "https://m.instagram.com/reel/C1abcDEF/",
+    "https://www.instagram.com/some.user_1/reel/C1abcDEF/"]) {
     assert.equal(detectPlatform(u), "instagram", u);
   }
 });
@@ -173,4 +182,42 @@ test("non-JSON reply → 502 bad_response", async () => {
   mockFetch(() => new Response("<html>Railway</html>", { status: 404 }));
   const r = await call({ url: REEL });
   assert.equal(r.body.kind, "bad_response");
+});
+
+// ---------- share links ----------
+const SHARE = "https://www.instagram.com/share/JHiK37lIO";
+
+test("share link is resolved to the real reel before calling cobalt", async () => {
+  shareRedirect = () => new Response(null, { status: 302, headers: { location: "https://www.instagram.com/reel/DRealId123/?igsh=abc" } });
+  mockFetch({ status: "tunnel", url: "u", filename: "reel.mp4" });
+  const r = await call({ url: SHARE });
+  shareRedirect = null;
+  assert.equal(r.code, 200);
+  assert.equal(cobaltCalls[0].body.url, "https://www.instagram.com/reel/DRealId123/");
+});
+
+test("share link with two redirects and a /username/p/ target", async () => {
+  shareRedirect = (u) => u.includes("JHiK37lIO")
+    ? new Response(null, { status: 301, headers: { location: "/share/p/StepTwo" } })
+    : new Response(null, { status: 301, headers: { location: "https://www.instagram.com/some.user/p/DPost456/" } });
+  mockFetch({ status: "tunnel", url: "u", filename: "post.mp4" });
+  await call({ url: SHARE });
+  shareRedirect = null;
+  assert.equal(cobaltCalls[0].body.url, "https://www.instagram.com/p/DPost456/");
+});
+
+test("share link that can't be resolved is passed to cobalt unchanged", async () => {
+  shareRedirect = null; // network error
+  mockFetch({ status: "tunnel", url: "u", filename: "reel.mp4" });
+  const r = await call({ url: SHARE });
+  assert.equal(r.code, 200);
+  assert.equal(cobaltCalls[0].body.url, SHARE);
+});
+
+test("share redirect to a login page or another site is ignored", async () => {
+  shareRedirect = () => new Response(null, { status: 302, headers: { location: "https://www.instagram.com/accounts/login/" } });
+  assert.equal(await resolveInstagramShare(SHARE), null);
+  shareRedirect = () => new Response(null, { status: 302, headers: { location: "https://evil.example/reel/X/" } });
+  assert.equal(await resolveInstagramShare(SHARE), null);
+  shareRedirect = null;
 });

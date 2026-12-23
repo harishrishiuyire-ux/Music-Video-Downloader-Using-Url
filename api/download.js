@@ -19,12 +19,42 @@ const COBALT_TIMEOUT_MS = 25000;
 
 const IG_HOSTS = /(^|\.)instagram\.com$/i;
 const YT_HOSTS = /(^|\.)(youtube\.com|youtu\.be)$/i;
+// /reel/ID, /reels/ID, /p/ID, /tv/ID, and /username/reel/ID
+const IG_POST_PATH = /^\/([\w.]+\/)?(reel|reels|p|tv)\/[\w-]+/i;
+// share links from the Instagram app: /share/ID, /share/reel/ID, /share/p/ID
+const IG_SHARE_PATH = /^\/share\/((reel|reels|p|tv)\/)?[\w-]+/i;
+const SHARE_TIMEOUT_MS = 6000;
+
+/**
+ * Instagram share links (instagram.com/share/…) redirect to the real post.
+ * Follow up to 3 redirects to find /reel/ID or /p/ID. Returns null if it can't.
+ */
+export async function resolveInstagramShare(raw) {
+  let current = String(raw).trim();
+  for (let hop = 0; hop < 3; hop++) {
+    let r;
+    try {
+      r = await fetchWithTimeout(current, { method: "GET", redirect: "manual", headers: { "User-Agent": "Mozilla/5.0" } }, SHARE_TIMEOUT_MS);
+    } catch {
+      return null;
+    }
+    const loc = r.headers.get("location");
+    if (!loc || r.status < 300 || r.status >= 400) return null;
+    let next;
+    try { next = new URL(loc, current); } catch { return null; }
+    if (!IG_HOSTS.test(next.hostname)) return null;
+    const m = next.pathname.match(/^\/(?:(?!share\/)[\w.]+\/)?(reel|reels|p|tv)\/([\w-]+)/i);
+    if (m) return `https://www.instagram.com/${m[1].toLowerCase() === "reels" ? "reel" : m[1].toLowerCase()}/${m[2]}/`;
+    current = next.href;
+  }
+  return null;
+}
 
 export function detectPlatform(raw) {
   let u;
   try { u = new URL(String(raw).trim()); } catch { return null; }
   if (!/^https?:$/.test(u.protocol)) return null;
-  if (IG_HOSTS.test(u.hostname) && /^\/(reel|reels|p|tv)\/[\w-]+/i.test(u.pathname)) return "instagram";
+  if (IG_HOSTS.test(u.hostname) && (IG_POST_PATH.test(u.pathname) || IG_SHARE_PATH.test(u.pathname))) return "instagram";
   if (YT_HOSTS.test(u.hostname)) return "youtube";
   return null;
 }
@@ -59,7 +89,7 @@ export default async function handler(req, res) {
     return fail(res, 400, "unsupported_site", "YouTube links aren't supported. Paste an Instagram reel or post link.");
   }
   if (!platform) {
-    return fail(res, 400, "invalid_url", "That link isn't supported. Paste an Instagram reel or post link (instagram.com/reel/…, /p/… or /tv/…).");
+    return fail(res, 400, "invalid_url", "That link isn't supported. Paste an Instagram link: instagram.com/reel/…, /p/…, /tv/… or a /share/… link.");
   }
 
   const endpoint = process.env.DOWNLOADER_API_URL;
@@ -68,7 +98,11 @@ export default async function handler(req, res) {
       "Set DOWNLOADER_API_URL (and DOWNLOADER_API_KEY if needed) in your Vercel environment variables, then redeploy.");
   }
 
-  const sourceUrl = String(url).trim();
+  let sourceUrl = String(url).trim();
+  // Turn share links into the real post link; if that fails, let cobalt try the share link itself.
+  if (IG_SHARE_PATH.test(new URL(sourceUrl).pathname)) {
+    sourceUrl = (await resolveInstagramShare(sourceUrl)) || sourceUrl;
+  }
 
   const isAudio = type === "audio";
   const body = {

@@ -15,6 +15,7 @@ Built with **HTML, CSS (Bootstrap 5) and vanilla JavaScript**, with one serverle
 - 🎵 **Instagram Audio** – save the sound of a reel as MP3 (320 / 256 / 128 kbps)
 - 🖼️ **Carousels** – posts with several photos or videos list every file
 - ⬇️ **Direct download** – files save straight to your Downloads folder, with a progress bar and file size
+- 🔗 Works with every Instagram link type: `/reel/`, `/p/`, `/tv/`, `/username/reel/` and app **share links** (`/share/…`)
 - 🔍 Link checking, with a clear message if a non-Instagram link is pasted
 - 📋 One-click **Paste** button (starts the download automatically), drag & drop a link, press `/` to focus
 - 🕘 **Recent history** of your last 6 links (saved in the browser with localStorage)

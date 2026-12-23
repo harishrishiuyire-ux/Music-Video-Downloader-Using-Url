@@ -17,7 +17,9 @@
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" || e.key === "Enter") closeSplash(); }, { once: true });
 
   // ---------- config per tab ----------
-  const IG_PATTERN = /^https?:\/\/(www\.)?instagram\.com\/(reel|reels|p|tv)\/[\w-]+/i;
+  // Instagram links: /reel/ID, /reels/ID, /p/ID, /tv/ID, /share/ID, /share/reel/ID,
+  // and the newer /username/reel/ID form (also m. and other subdomains).
+  const IG_PATTERN = /^https?:\/\/([\w-]+\.)?instagram\.com\/(([\w.]+\/)?(reel|reels|p|tv)\/[\w-]+|share\/((reel|reels|p|tv)\/)?[\w-]+)/i;
   // YouTube isn't supported; detect its links only to show a clear message.
   const YT_LINK = /^https?:\/\/((www|m|music)\.)?(youtube\.com|youtu\.be)\//i;
   const YT_MSG = "YouTube links aren't supported. Paste an Instagram reel or post link.";
@@ -26,14 +28,14 @@
     "ig-video": {
       placeholder: "https://www.instagram.com/reel/...",
       pattern: IG_PATTERN,
-      error: "Please paste a valid Instagram reel or post link.",
+      error: "Please paste a valid Instagram link (reel, post, IGTV or share link).",
       qualities: [["max", "Best available (MP4)"], ["720", "720p (MP4)"], ["480", "480p (MP4)"]],
       type: "video",
     },
     "ig-audio": {
       placeholder: "https://www.instagram.com/reel/...",
       pattern: IG_PATTERN,
-      error: "Please paste a valid Instagram reel or post link.",
+      error: "Please paste a valid Instagram link (reel, post, IGTV or share link).",
       qualities: [["320", "MP3 · 320 kbps"], ["256", "MP3 · 256 kbps"], ["128", "MP3 · 128 kbps"]],
       type: "audio",
     },

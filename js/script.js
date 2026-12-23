@@ -294,13 +294,6 @@
 
   input.addEventListener("input", () => { clearError(); autoDetect(input.value.trim()); });
 
-  // Paste a link (Ctrl+V, right-click → Paste, or long-press on a phone) → download starts by itself.
-  function startIfValid() {
-    const url = input.value.trim();
-    if (!busy && url && MODES[mode].pattern.test(url)) form.requestSubmit();
-  }
-  input.addEventListener("paste", () => setTimeout(startIfValid, 0));
-
   $("#clearBtn").addEventListener("click", () => {
     input.value = "";
     autoDetect("");
@@ -328,7 +321,7 @@
   card.addEventListener("drop", (e) => {
     e.preventDefault();
     const text = (e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text/plain") || "").trim();
-    if (text) { input.value = text; autoDetect(text); clearError(); startIfValid(); }
+    if (text) { input.value = text; autoDetect(text); }
   });
 
   // spotlight that follows the cursor on the card
@@ -431,17 +424,4 @@
   // init
   setMode(mode);
   renderHistory();
-
-  // Opening the site as /?url=<instagram link>[&type=audio] fills the box and starts the download.
-  try {
-    const qs = new URLSearchParams(location.search);
-    const shared = qs.get("url");
-    if (shared) {
-      if (qs.get("type") === "audio") setMode("ig-audio");
-      input.value = shared.trim();
-      autoDetect(input.value);
-      history.replaceState(null, "", location.pathname);
-      setTimeout(startIfValid, 2800); // after the opening banner
-    }
-  } catch {}
 })();
